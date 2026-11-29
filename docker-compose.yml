@@ -1,0 +1,30 @@
+# 本地开发依赖：MySQL 8、Redis 7、RabbitMQ 3.13（带管理界面 http://localhost:15672 guest/guest）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: chargehub-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+08:00"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-proot"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.2
+    container_name: chargehub-redis
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: chargehub-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"

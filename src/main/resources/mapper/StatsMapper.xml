@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chargehub.admin.StatsMapper">
+
+    <!-- 时间条件一律写成半开区间，配合 idx_status_end(status, end_time) 走范围扫描 -->
+    <select id="daily" resultType="com.chargehub.admin.StatsDtos$DailyRow">
+        SELECT DATE(end_time)       AS day,
+               COUNT(*)             AS orders,
+               SUM(energy_kwh)      AS energyKwh,
+               SUM(total_amount)    AS revenue,
+               SUM(service_fee)     AS serviceRevenue
+        FROM charge_order
+        WHERE status = 'PAID'
+          AND end_time &gt;= #{from}
+          AND end_time &lt; #{to}
+        GROUP BY DATE(end_time)
+        ORDER BY day
+    </select>
+
+    <select id="stationRank" resultType="com.chargehub.admin.StatsDtos$StationRow">
+        SELECT o.station_id                                          AS stationId,
+               s.name                                                AS stationName,
+               COUNT(*)                                              AS orders,
+               SUM(o.energy_kwh)                                     AS energyKwh,
+               SUM(o.total_amount)                                   AS revenue,
+               SUM(TIMESTAMPDIFF(SECOND, o.start_time, o.end_time))  AS chargingSeconds,
+               c.cnt                                                 AS chargers
+        FROM charge_order o
+                 JOIN station s ON s.id = o.station_id
+                 JOIN (SELECT station_id, COUNT(*) AS cnt FROM charger GROUP BY station_id) c
+                      ON c.station_id = o.station_id
+        WHERE o.status = 'PAID'
+          AND o.end_time &gt;= #{from}
+          AND o.end_time &lt; #{to}
+        GROUP BY o.station_id, s.name, c.cnt
+        ORDER BY revenue DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="byPeriod" resultType="com.chargehub.admin.StatsDtos$PeriodRow">
+        SELECT i.period_type                              AS periodType,
+               SUM(i.energy_kwh)                          AS energyKwh,
+               SUM(i.electricity_fee + i.service_fee)     AS amount
+        FROM charge_order o
+                 JOIN order_fee_item i ON i.order_id = o.id
+        WHERE o.status = 'PAID'
+          AND o.end_time &gt;= #{from}
+          AND o.end_time &lt; #{to}
+        GROUP BY i.period_type
+        ORDER BY energyKwh DESC
+    </select>
+
+    <select id="chargerStatus" resultType="com.chargehub.admin.StatsDtos$StatusRow">
+        SELECT status, COUNT(*) AS cnt FROM charger GROUP BY status ORDER BY status
+    </select>
+</mapper>

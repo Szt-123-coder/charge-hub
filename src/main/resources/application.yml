@@ -1,0 +1,74 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: charge-hub
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/charge_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 3000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 20
+        default-requeue-rejected: false   # 重试耗尽后丢弃，不无限重回队列；由补偿任务兜底
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+
+app:
+  jwt:
+    # 生产环境必须通过环境变量覆盖
+    secret: ${JWT_SECRET:change-me-to-a-random-string-at-least-32-bytes}
+    ttl: 2h
+  reservation:
+    hold-time: ${RESERVATION_HOLD:15m}
+    max-cancels-per-day: 3
+    compensation-interval: 60000
+  pay:
+    callback-secret: ${PAY_CALLBACK_SECRET:demo-pay-callback-secret}
+  demo:
+    enabled: ${DEMO_ENABLED:true}
+    seed-users: 50
+    seed-orders: 3000
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %5p [%X{traceId:-}] %-40.40logger{39} : %m%n"
+  level:
+    com.chargehub: info
